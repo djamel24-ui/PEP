@@ -243,12 +243,81 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
   input[type="date"]{ width:100%; padding:10px 12px; border:1.5px solid var(--border); border-radius:8px; font-size:14px; background:#fbf7ee; color:var(--text); font-family:inherit; box-sizing:border-box; }
   #kidsBody details summary{ color:var(--navy); }
   #kidsBody .qr-btn{ width:auto; margin:0; padding:7px 12px; }
+
+/* Calendar revision V2 and mobile layout — screen rules do not alter document print sizing. */
+.cal-revision{font-size:11px;color:var(--muted);margin:8px 0;}
+.cal-export{border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--navy);background:var(--cream);font:inherit;font-size:13px;cursor:pointer;margin:4px 0 10px;}
+.cal-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
+#printCalendarOnly{display:none;}
+@media print{
+ #printCalendarOnly.show{display:block!important;}
+ .cal-table tr{break-inside:avoid;page-break-inside:avoid;}
+ .cal-table thead{display:table-header-group;}
+ .cal-scroll{overflow:visible;}
+ .cal-export{display:none!important;}
+}
+@media screen{
+ .page,.step,.summary,.card,.field,.row,.pep-cal{min-width:0;}
+ .field input,.field select{max-width:100%;min-width:0;}
+ .card,.line .l,.qr-text,.staff-note{overflow-wrap:anywhere;}
+ .line .l{min-width:0;flex:1;}
+ .line .r{flex-shrink:0;font-variant-numeric:tabular-nums;}
+ #qrPanel{visibility:hidden;pointer-events:none;overflow:auto;}
+ #qrPanel.open{visibility:visible;pointer-events:auto;}
+}
+@media screen and (max-width:740px){
+ .page{padding:12px 14px max(24px,env(safe-area-inset-bottom));}
+ .lang-switch{flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+ .lang-switch button{min-height:44px;padding:8px 11px;font-size:12px;letter-spacing:0;}
+ #qrToggle{position:static;display:block;margin:0 auto 12px;min-height:44px;max-width:100%;box-shadow:none;}
+ header.top{padding:19px 18px 22px;border-radius:12px;margin-bottom:18px;}
+ header.top .logo-chip{margin-bottom:14px;max-width:100%;}
+ header.top .logo-chip img{max-width:42px;object-fit:contain;}
+ header.top h1{font-size:clamp(24px,6vw,32px);}
+ header.top p{font-size:14px;line-height:1.5;}
+ .step{padding:4px 0 10px;margin-bottom:12px;}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+ .card{padding:13px 12px;min-height:72px;}
+ .card .name{font-size:15px;}
+ .card .meta{font-size:12px;line-height:1.5;}
+ .row{gap:12px;}
+ .field{flex:1 1 145px;min-width:0!important;max-width:100%!important;}
+ .field label{font-size:11px;letter-spacing:.06em;line-height:1.4;}
+ select,input[type=text],input[type=number],input[type=date],textarea,#qrPanel textarea,#qrPanel input[type=text]{font-size:16px;min-height:44px;}
+ .checkbox-row{min-height:44px;align-items:center;line-height:1.45;}
+ .checkbox-row input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;accent-color:var(--red);}
+ .summary{position:static;padding:18px 14px;border-radius:12px;box-shadow:none;}
+ .line{gap:8px;font-size:13px;align-items:flex-start;}
+ .line.total{font-size:17px;}
+ .doctype-switch button{min-height:44px;min-width:85px;letter-spacing:0;}
+ .btn-generate{min-height:48px;line-height:1.4;}
+ .pep-cal{padding:12px 10px;}
+ .pep-cal summary{min-height:44px;display:flex;align-items:center;cursor:pointer;}
+ .pep-cal summary::before{content:'▸';margin-inline-end:7px;}
+ .pep-cal[open] summary::before{content:'▾';}
+ .cal-scroll .cal-table{min-width:460px;}
+ .cal-scroll .cal-table th,.cal-scroll .cal-table td{padding:7px 6px;}
+ .cal-export{min-height:44px;width:100%;}
+ #qrPanel{width:100%;max-width:100%;height:100dvh;bottom:auto;}
+ #qrPanel .qr-tools{overflow-y:auto;max-height:55dvh;}
+ #qrPanel .qr-btn,#kidsBody .qr-btn{min-height:44px;margin-bottom:6px;}
+ #qrList{min-height:0;}
+}
+@media screen and (max-width:420px){
+ .page{padding-inline:12px;}
+ .cards{grid-template-columns:minmax(0,1fr);}
+ .row>.field{flex:1 1 100%;}
+ .doctype-switch button{min-width:0;padding-inline:6px;}
+ .summary .line.total .r{font-size:16px;}
+}
+
 </style>
 </head>
 <body id="bodyRoot">
 
 <div class="app-screen">
 <div class="page">
+  <button id="qrToggle" type="button" aria-controls="qrPanel">QUICK REPLIES</button>
   <div class="lang-switch" id="langSwitch">
     <button data-lang="en">EN</button>
     <button data-lang="ar">عربي</button>
@@ -300,6 +369,7 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
     <details class="pep-cal" id="pepCal">
       <summary data-i18n="cal_heading"></summary>
       <p class="hint" data-i18n="cal_hint"></p>
+      <button class="cal-export" id="calendarPrintBtn" type="button" data-i18n="cal_print"></button>
       <div id="pepCalBody"></div>
     </details>
   </div>
@@ -409,6 +479,7 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
       </div>
     </div>
 
+    <label class="checkbox-row hidden" id="attachCalRow"><input type="checkbox" id="attachCal" checked> <span data-i18n="cal_attach"></span></label>
     <div class="doctype-switch" id="docTypeSwitch">
       <button type="button" data-doctype="quote" class="active" data-i18n="doctype_quote"></button>
       <button type="button" data-doctype="invoice" data-i18n="doctype_invoice"></button>
@@ -420,7 +491,6 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
   </div>
 </div>
 
-<button id="qrToggle" type="button">QUICK REPLIES</button>
 <div id="qrPanel">
   <div class="qr-head"><b>Quick Replies</b><button id="qrClose" type="button">&times;</button></div>
   <div class="qr-tools">
@@ -545,7 +615,9 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
       Address: Unit 10-1-1 &amp; 10-1-2, Level 10, Fahrenheit 88 Office Tower, No. 179 Jalan Gading Bukit Bintang, 55100 WP Kuala Lumpur, Malaysia.
     </div>
   </div>
+  <div id="bizCalWrap" class="quote-doc hidden cal-print"><h3 data-i18n="cal_heading"></h3><div id="bizCal"></div></div>
 </div>
+<div id="printCalendarOnly" class="print-doc"><div class="quote-doc"><div class="qhead"><div class="brand" data-i18n="badge"></div></div><h3 data-i18n="cal_heading"></h3><div id="standaloneCalendar"></div></div></div>
 
 <script>
 const fmt = n => 'RM ' + n.toLocaleString('en-MY', {minimumFractionDigits:0});
@@ -1438,16 +1510,16 @@ fr: {
 }
 };
 
-/* ---------------- PEP ACADEMIC CALENDAR 2027 (source: PEP AC2007 ALCK.PG 101126) ---------------- */
+/* ---------------- PEP ACADEMIC CALENDAR 2027 (source: PEP ACV22027 ALCK.PG 011226 — Draft V2) ---------------- */
 const PEP_CAL = [
-  { code:'PEP 1026', rows:[['12','2026-12-07','2027-02-02'],['3','2026-12-07','2027-01-15'],['4','2027-01-19','2027-02-22'],['5','2027-02-24','2027-03-30']] },
-  { code:'PEP 0127', rows:[['12','2027-02-04','2027-03-29'],['3','2027-02-04','2027-03-15'],['4','2027-03-17','2027-04-13'],['5','2027-04-15','2027-05-13']] },
-  { code:'PEP 0227', rows:[['12','2027-03-31','2027-05-12'],['3','2027-03-31','2027-04-27'],['4','2027-04-29','2027-05-31'],['5','2027-06-02','2027-06-30']] },
-  { code:'PEP 0327', rows:[['12','2027-05-14','2027-06-29'],['3','2027-05-14','2027-06-15'],['4','2027-06-17','2027-07-14'],['5','2027-07-16','2027-08-12']] },
-  { code:'PEP 0427', rows:[['12','2027-07-01','2027-08-11'],['3','2027-07-01','2027-07-28'],['4','2027-07-30','2027-08-26'],['5','2027-09-01','2027-09-30']] },
-  { code:'PEP 0527', rows:[['12','2027-08-13','2027-09-29'],['3','2027-08-13','2027-09-13'],['4','2027-09-15','2027-10-14'],['5','2027-10-18','2027-11-16']] },
-  { code:'PEP 0627', rows:[['12','2027-10-01','2027-11-15'],['3','2027-10-01','2027-11-01'],['4','2027-11-03','2027-11-30'],['5','2027-12-02','2028-01-06']] },
-  { code:'PEP 0727', rows:[['12','2027-11-17','2028-01-05'],['3','2027-11-17','2027-12-14'],['4','2027-12-16','2028-01-20']] }
+  {"code":"PEP 1026","rows":[["12","2026-12-07","2027-01-21"],["3","2026-12-07","2027-01-15"],["4","2027-01-19","2027-02-22"],["5","2027-02-24","2027-03-30"]]},
+  {"code":"PEP 0127","rows":[["12","2027-01-26","2027-03-19"],["3","2027-01-26","2027-02-26"],["4","2027-03-02","2027-04-05"],["5","2027-04-07","2027-05-05"]]},
+  {"code":"PEP 0227","rows":[["12","2027-03-23","2027-05-04"],["3","2027-03-23","2027-04-19"],["4","2027-04-21","2027-05-21"],["5","2027-05-25","2027-06-22"]]},
+  {"code":"PEP 0327","rows":[["12","2027-05-06","2027-06-21"],["3","2027-05-06","2027-06-04"],["4","2027-06-09","2027-07-06"],["5","2027-07-08","2027-08-04"]]},
+  {"code":"PEP 0427","rows":[["12","2027-06-23","2027-08-03"],["3","2027-06-23","2027-07-20"],["4","2027-07-22","2027-08-18"],["5","2027-08-20","2027-09-22"]]},
+  {"code":"PEP 0527","rows":[["12","2027-08-05","2027-09-21"],["3","2027-08-05","2027-09-03"],["4","2027-09-07","2027-10-06"],["5","2027-10-08","2027-11-08"]]},
+  {"code":"PEP 0627","rows":[["12","2027-09-23","2027-11-05"],["3","2027-09-23","2027-10-20"],["4","2027-10-22","2027-11-22"],["5","2027-11-24","2027-12-21"]]},
+  {"code":"PEP 0727","rows":[["12","2027-11-09","2027-12-20"],["3","2027-11-09","2027-12-06"],["4","2027-12-09","2028-01-13"]]}
 ];
 const PEP_CAL_HOLIDAYS = [
   ['yearend1','2026-12-21','2027-01-01',1], ['thaipusam','2027-01-22',null,1], ['fed','2027-02-01',null,1], ['cny','2027-02-05','2027-02-09',1],
@@ -1457,12 +1529,44 @@ const PEP_CAL_HOLIDAYS = [
   ['yearend2','2027-12-24','2027-12-31',5]
 ];
 const PEP_CAL_EXAMPLE = [
-  ['PEP 1026','1','2026-12-07','2027-02-02','na'], ['PEP 0127','2','2027-02-04','2027-03-29','3.0 – 4.0'],
-  ['PEP 0227','3','2027-03-31','2027-04-27','4.0 – 5.0'], ['PEP 0227','4','2027-04-29','2027-05-31','5.5 – 6.0'],
-  ['PEP 0227','5','2027-06-02','2027-06-30','6.5+']
+  [
+    "PEP 1026",
+    "1",
+    "2026-12-07",
+    "2027-01-21",
+    "na"
+  ],
+  [
+    "PEP 0127",
+    "2",
+    "2027-01-26",
+    "2027-03-19",
+    "3.0 – 4.0"
+  ],
+  [
+    "PEP 0227",
+    "3",
+    "2027-03-23",
+    "2027-04-19",
+    "4.0 – 5.0"
+  ],
+  [
+    "PEP 0227",
+    "4",
+    "2027-04-21",
+    "2027-05-21",
+    "5.5 – 6.0"
+  ],
+  [
+    "PEP 0227",
+    "5",
+    "2027-05-25",
+    "2027-06-22",
+    "6.5+"
+  ]
 ];
 Object.assign(T.en, {
-  cal_heading:"PEP Academic Calendar 2027",
+  cal_heading:"PEP Academic Calendar 2027 — Draft V2", cal_attach:"Include academic calendar in document", cal_revision:"Draft V2 · 1 December 2026", cal_print:"Print / save calendar as PDF",
   cal_hint:"General intakes for both online and face-to-face PEP classes. Tap to expand.",
   cal_col_intake:"Intake", cal_col_level:"Level", cal_col_start:"Start Date", cal_col_end:"End Date", cal_col_date:"Date",
   cal_col_ielts:"IELTS Bands and Equivalent", cal_na:"N/A",
@@ -1471,7 +1575,7 @@ Object.assign(T.en, {
   cal_h_aidilfitri:"Hari Raya Aidilfitri", cal_h_haji:"Hari Raya Haji", cal_h_agong:"Agong's Birthday", cal_h_national:"National Day",
   cal_h_malaysia:"Malaysia Day", cal_h_deepavali:"Deepavali", cal_h_yearend2:"Year-End Break (2027)",
   cal_notes:[
-    "A total of seven (7) intakes will be conducted, commencing on 7 December 2026 and ending on 20 January 2028.",
+    "A total of seven (7) intakes will be conducted, commencing on 7 December 2026 and ending on 13 January 2028.",
     "Levels 1 and 2 will follow a 30-day intake cycle, while Levels 3, 4, and 5 will follow a 20-day intake cycle. Consequently, the various levels may have different intake schedules, with their respective commencement and completion dates staggered accordingly.",
     "Face-to-face classes will be conducted for six (6) hours per day from Monday to Thursday and three (3) hours on Friday. Online classes, on the other hand, will be conducted for three (3) hours per day, from Monday to Friday.",
     "These are the general intakes applicable to both online and face-to-face PEP classes.",
@@ -1482,7 +1586,7 @@ Object.assign(T.en, {
   ]
 });
 Object.assign(T.ar, {
-  cal_heading:"التقويم الأكاديمي لبرنامج PEP لعام 2027",
+  cal_heading:"التقويم الأكاديمي لبرنامج PEP لعام 2027 — المسودة 2", cal_attach:"إرفاق التقويم الأكاديمي بالمستند", cal_revision:"المسودة 2 · 1 ديسمبر 2026", cal_print:"طباعة التقويم / حفظ PDF",
   cal_hint:"الدفعات العامة لفصول PEP الحضورية وعبر الإنترنت. اضغط للتوسيع.",
   cal_col_intake:"الدفعة", cal_col_level:"المستوى", cal_col_start:"تاريخ البدء", cal_col_end:"تاريخ الانتهاء", cal_col_date:"التاريخ",
   cal_col_ielts:"نطاقات IELTS وما يعادلها", cal_na:"غير متاح",
@@ -1491,7 +1595,7 @@ Object.assign(T.ar, {
   cal_h_aidilfitri:"عيد الفطر (هاري رايا عيد الفطر)", cal_h_haji:"عيد الأضحى (هاري رايا حاجي)", cal_h_agong:"عيد ميلاد الملك (أغونغ)", cal_h_national:"اليوم الوطني",
   cal_h_malaysia:"يوم ماليزيا", cal_h_deepavali:"ديباولي", cal_h_yearend2:"إجازة نهاية العام (2027)",
   cal_notes:[
-    "سيُعقد ما مجموعه سبع (7) دفعات، تبدأ في 7 ديسمبر 2026 وتنتهي في 20 يناير 2028.",
+    "سيُعقد ما مجموعه سبع (7) دفعات، تبدأ في 7 ديسمبر 2026 وتنتهي في 13 يناير 2028.",
     "تتبع المستويان 1 و2 دورة قبول مدتها 30 يومًا، بينما تتبع المستويات 3 و4 و5 دورة قبول مدتها 20 يومًا. وبناءً على ذلك، قد تختلف مواعيد الدفعات بين المستويات، وتكون تواريخ البدء والانتهاء الخاصة بكل مستوى متدرجة وفقًا لذلك.",
     "تُعقد الدروس الحضورية ست (6) ساعات يوميًا من الاثنين إلى الخميس وثلاث (3) ساعات يوم الجمعة. أما الدروس عبر الإنترنت فتُعقد ثلاث (3) ساعات يوميًا من الاثنين إلى الجمعة.",
     "هذه هي الدفعات العامة المطبّقة على فصول PEP الحضورية وعبر الإنترنت على حدٍّ سواء.",
@@ -1502,7 +1606,7 @@ Object.assign(T.ar, {
   ]
 });
 Object.assign(T.zh, {
-  cal_heading:"PEP 2027 学年日历",
+  cal_heading:"PEP 2027 学年日历 — 草案 V2", cal_attach:"在文件中附上学年日历", cal_revision:"草案 V2 · 2026年12月1日", cal_print:"打印 / 保存日历 PDF",
   cal_hint:"适用于 PEP 线上及面授课程的统一入学批次。点击展开。",
   cal_col_intake:"批次", cal_col_level:"级别", cal_col_start:"开始日期", cal_col_end:"结束日期", cal_col_date:"日期",
   cal_col_ielts:"雅思分数及对应水平", cal_na:"不适用",
@@ -1511,7 +1615,7 @@ Object.assign(T.zh, {
   cal_h_aidilfitri:"开斋节", cal_h_haji:"哈芝节（宰牲节）", cal_h_agong:"最高元首诞辰", cal_h_national:"国庆日",
   cal_h_malaysia:"马来西亚日", cal_h_deepavali:"屠妖节", cal_h_yearend2:"年终假期（2027）",
   cal_notes:[
-    "共将举办七（7）个入学批次，自2026年12月7日开始，至2028年1月20日结束。",
+    "共将举办七（7）个入学批次，自2026年12月7日开始，至2028年1月13日结束。",
     "第1级和第2级采用30天的入学周期，第3、4、5级采用20天的入学周期。因此各级别的入学时间表可能不同，各自的开课与结课日期将相应错开。",
     "面授课程周一至周四每天六（6）小时，周五三（3）小时。线上课程则周一至周五每天三（3）小时。",
     "以上为适用于 PEP 线上及面授课程的统一入学批次。",
@@ -1522,7 +1626,7 @@ Object.assign(T.zh, {
   ]
 });
 Object.assign(T.fr, {
-  cal_heading:"Calendrier académique PEP 2027",
+  cal_heading:"Calendrier académique PEP 2027 — projet V2", cal_attach:"Joindre le calendrier académique au document", cal_revision:"Projet V2 · 1 décembre 2026", cal_print:"Imprimer / enregistrer le calendrier en PDF",
   cal_hint:"Sessions générales pour les cours PEP en ligne et en présentiel. Touchez pour développer.",
   cal_col_intake:"Session", cal_col_level:"Niveau", cal_col_start:"Date de début", cal_col_end:"Date de fin", cal_col_date:"Date",
   cal_col_ielts:"Niveaux IELTS et équivalents", cal_na:"S.O.",
@@ -1531,7 +1635,7 @@ Object.assign(T.fr, {
   cal_h_aidilfitri:"Hari Raya Aidilfitri (Aïd el-Fitr)", cal_h_haji:"Hari Raya Haji (Aïd el-Adha)", cal_h_agong:"Anniversaire de l'Agong", cal_h_national:"Fête nationale",
   cal_h_malaysia:"Journée de la Malaisie", cal_h_deepavali:"Deepavali", cal_h_yearend2:"Pause de fin d'année (2027)",
   cal_notes:[
-    "Au total, sept (7) sessions d'admission auront lieu, du 7 décembre 2026 au 20 janvier 2028.",
+    "Au total, sept (7) sessions d'admission auront lieu, du 7 décembre 2026 au 13 janvier 2028.",
     "Les niveaux 1 et 2 suivent un cycle d'admission de 30 jours, tandis que les niveaux 3, 4 et 5 suivent un cycle de 20 jours. Par conséquent, les calendriers d'admission peuvent différer selon les niveaux, leurs dates de début et de fin étant échelonnées en conséquence.",
     "Les cours en présentiel ont lieu six (6) heures par jour du lundi au jeudi et trois (3) heures le vendredi. Les cours en ligne ont lieu trois (3) heures par jour, du lundi au vendredi.",
     "Il s'agit des sessions générales applicables aux cours PEP en ligne comme en présentiel.",
@@ -1545,7 +1649,7 @@ const calFmt = iso => { const [y,m,d]=iso.split('-').map(Number); return new Dat
 const calRange = (a,b) => b ? `${calFmt(a)} – ${calFmt(b)}` : calFmt(a);
 function buildPepCalHTML(){
   const lv = k => k==='12' ? '1 & 2' : k;
-  let h = `<table class="cal-table"><thead><tr><th>${tr('cal_col_intake')}</th><th>${tr('cal_col_level')}</th><th>${tr('cal_col_start')}</th><th>${tr('cal_col_end')}</th></tr></thead><tbody>`;
+  let h = `<p class="cal-revision">${tr('cal_revision')}</p><table class="cal-table"><thead><tr><th>${tr('cal_col_intake')}</th><th>${tr('cal_col_level')}</th><th>${tr('cal_col_start')}</th><th>${tr('cal_col_end')}</th></tr></thead><tbody>`;
   PEP_CAL.forEach(g=>{ g.rows.forEach((r,i)=>{
     h += `<tr>${i===0 ? `<td class="intake" rowspan="${g.rows.length}">${g.code}</td>` : ''}<td class="l${r[0]}">${lv(r[0])}</td><td class="l${r[0]}">${calFmt(r[1])}</td><td class="l${r[0]}">${calFmt(r[2])}</td></tr>`;
   }); });
@@ -1560,7 +1664,9 @@ function buildPepCalHTML(){
   return h;
 }
 function renderPepCal(){
-  document.getElementById('pepCalBody').innerHTML = buildPepCalHTML();
+  const body=document.getElementById('pepCalBody');
+  body.innerHTML=buildPepCalHTML();
+  body.querySelectorAll('table').forEach(table=>{const wrap=document.createElement('div');wrap.className='cal-scroll';wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',tr('cal_heading'));table.before(wrap);wrap.appendChild(table);});
 }
 
 let state = { lang:'en', programme:null, startLevel:1, targetLevel:5, mode:null, track:null, examGroup:null, examSpecific:null, examRegOption:false, edutourism:false, docType:'quote', needVisa:true, clsLang:null, clsFormat:null, clsPackage:null, clsSize:2, clsHours:10, clsCompare:false, agProg:null, agStart:1, agEnd:10, agVisa:true };
@@ -2113,8 +2219,9 @@ function renderQuoteDoc(data){
   ['pNotesHeading','pNotes'].forEach(id=>document.getElementById(id).classList.toggle('hidden', !isCls));
   document.getElementById('pNotes').innerHTML = isAg ? ['ag_note_fulltime','ag_note_levels','ag_note_session','ag_note_place','ag_note_book'].map(k=>`<li>${tr(k)}</li>`).join('') : (isKids ? kidsNotes(data).map(i=>`<li>${i}</li>`).join('') : isCls ? buildClassNotes(data).map(i=>`<li>${i}</li>`).join('') : '');
   const isPep = data.programme==='pep';
-  document.getElementById('pCalWrap').classList.toggle('hidden', !isPep);
-  document.getElementById('pCal').innerHTML = isPep ? buildPepCalHTML() : '';
+  const includeCal=isPep && document.getElementById('attachCal').checked;
+  document.getElementById('pCalWrap').classList.toggle('hidden', !includeCal);
+  document.getElementById('pCal').innerHTML = includeCal ? buildPepCalHTML() : '';
   document.getElementById('pFootnote').textContent = tr(isAg ? 'print_footnote_ag' : isKids ? 'print_footnote_kids' : isCls ? 'print_footnote_cls' : 'print_footnote');
   if(data.programme==='winter'){
     const c=data.winter;
@@ -2160,6 +2267,9 @@ function renderBizDoc(type, data){
   document.getElementById('bizPaymentHeading').textContent = type==='invoice' ? tr('payable_to_heading') : tr('paid_to_heading');
   document.getElementById('bizPaidStamp').classList.toggle('hidden', type!=='receipt');
   document.getElementById('bizPaidStamp').textContent = tr('paid_stamp');
+  const includeCal=data.programme==='pep' && document.getElementById('attachCal').checked;
+  document.getElementById('bizCalWrap').classList.toggle('hidden',!includeCal);
+  document.getElementById('bizCal').innerHTML=includeCal?buildPepCalHTML():'';
 }
 
 document.getElementById('generateBtn').addEventListener('click', ()=>{
@@ -2181,13 +2291,21 @@ document.getElementById('generateBtn').addEventListener('click', ()=>{
   window.print();
 });
 
+document.getElementById('calendarPrintBtn').addEventListener('click',()=>{
+  document.getElementById('printArea').classList.remove('show');
+  document.getElementById('printAreaBiz').classList.remove('show');
+  document.getElementById('standaloneCalendar').innerHTML=buildPepCalHTML();
+  document.getElementById('printCalendarOnly').classList.add('show');window.print();
+});
 window.addEventListener('afterprint', ()=>{
+  document.getElementById('printCalendarOnly').classList.remove('show');
   document.getElementById('printArea').classList.remove('show');
   document.getElementById('printAreaBiz').classList.remove('show');
 });
 
 /* ---------------- DOCUMENT TYPE SWITCH ---------------- */
 function updateDocTypeUI(){
+  document.getElementById('attachCalRow').classList.toggle('hidden',state.programme!=='pep');
   if(isCompare()) state.docType='quote';
   document.getElementById('docTypeSwitch').classList.toggle('hidden', isCompare());
   document.getElementById('splitBtn').classList.toggle('hidden', !isCompare());
@@ -2522,11 +2640,12 @@ const KIDS_PLANS_DEFAULT = [{id:'std', name:KIDS_STD_NAME, fee:3600, hours:108, 
 const KIDS_TERMS_DEFAULT = [
   {id:'pep-l2', prog:'pep', label:'PEP L2 · Developing', start:'2026-10-22', end:'2026-12-03'},
   {id:'pep-l4', prog:'pep', label:'PEP L4 · Advanced',   start:'2026-10-22', end:'2026-11-19'},
-  {id:'pep-l1-dec', prog:'pep', label:'PEP L1/L2 · next intake', start:'2026-12-07', end:'2027-01-15'},
+  ...PEP_CAL.flatMap(g=>g.rows.map(([level,start,end])=>({id:g.code==='PEP 1026'&&level==='12'?'pep-l1-dec':'pep-v2-'+g.code.slice(4)+'-l'+level,prog:'pep',label:g.code+' · L'+(level==='12'?'1/2':level),start,end}))),
   {id:'ag-iex', prog:'ag', label:'IEX · IELTS Express', start:'2026-11-23', end:'2026-12-14'}
 ];
-const KIDS_HOLIDAYS_DEFAULT = ['2026-11-09'];
-const KIDS_TERMS_VER = 2;
+const PEP_HOLIDAY_DATES = PEP_CAL_HOLIDAYS.flatMap(([,start,end])=>{const out=[];for(let t=Date.parse(start);t<=Date.parse(end||start);t+=86400000)out.push(new Date(t).toISOString().slice(0,10));return out;});
+const KIDS_HOLIDAYS_DEFAULT = ['2026-11-09',...PEP_HOLIDAY_DATES];
+const KIDS_TERMS_VER = 3;
 let kidsPlans = qrLoad('plc_kids_plans', KIDS_PLANS_DEFAULT);
 if(qrLoad('plc_kids_plans_ver',1) < 2){      /* a full 4-week month is now 108 h (Mon–Thu 6 h, Fri 3 h) */
   if(Array.isArray(kidsPlans)) kidsPlans.forEach(p=>{ if(p.id==='std' && +p.hours===110) p.hours=108; });
@@ -2541,6 +2660,7 @@ if(qrLoad('plc_kids_terms_ver',1) < KIDS_TERMS_VER){      /* bring saved browser
 }
 let kidsHolidays = qrLoad('plc_kids_holidays', KIDS_HOLIDAYS_DEFAULT);
 if(!Array.isArray(kidsHolidays)) kidsHolidays = KIDS_HOLIDAYS_DEFAULT.slice();
+if(qrLoad('plc_kids_holidays_ver',1)<2){kidsHolidays=[...new Set([...kidsHolidays,...KIDS_HOLIDAYS_DEFAULT])].sort();qrStore('plc_kids_holidays',kidsHolidays);qrStore('plc_kids_holidays_ver',2);}
 
 const kPad = n => String(n).padStart(2,'0');
 const kIso = d => `${d.getFullYear()}-${kPad(d.getMonth()+1)}-${kPad(d.getDate())}`;
@@ -2555,7 +2675,8 @@ const kFollowName = f => f==='other' ? '' : tr('kids_f_'+f);
 const kTerm = () => kidsTerms.find(t=>t.id===state.kids.termId);
 const kWd = d => (d.getDay()+6)%7;   // Mon=0 … Sun=6
 
-state.kids = { follow:'pep', termId:'pep-l2', tStart:'', tEnd:'', start:'', durMode:'term', weeks:4, hoursDay:6, hoursFri:3,
+const firstActivePepTerm = () => {const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kuala_Lumpur'});const terms=kidsTerms.filter(t=>t.prog==='pep'&&t.end>=today).sort((a,b)=>a.start.localeCompare(b.start));return (terms.find(t=>t.start>=today)||terms[0]||{}).id||'custom';};
+state.kids = { follow:'pep', termId:firstActivePepTerm(), tStart:'', tEnd:'', start:'', durMode:'term', weeks:4, hoursDay:6, hoursFri:3,
                days:[1,1,1,1,1], cover:true, planId:kidsPlans[0].id, reg:true, teacher:'Ms. Soma', pay:2500 };
 
 function kidsApplyTerm(){
@@ -2753,7 +2874,7 @@ function kidsNotes(data){
 function kidsSave(){ qrStore('plc_kids_plans', kidsPlans); qrStore('plc_kids_terms', kidsTerms); qrStore('plc_kids_holidays', kidsHolidays); }
 function kidsRead(t){
   const k = state.kids, id = t.id, v = t.value;
-  if(id==='kFollow'){ k.follow=v; const first = kidsTerms.find(x=>x.prog===v); k.termId = first ? first.id : 'custom'; kidsApplyTerm(); }
+  if(id==='kFollow'){ k.follow=v; const first = kidsTerms.find(x=>x.prog===v); k.termId = v==='pep'?firstActivePepTerm():first ? first.id : 'custom'; kidsApplyTerm(); }
   else if(id==='kTerm'){ k.termId=v; kidsApplyTerm(); }
   else if(id==='kTStart'){ k.tStart=v; k.termId='custom'; if(!k.start || k.start<v) k.start=v; }
   else if(id==='kTEnd'){ k.tEnd=v; k.termId='custom'; if(!v) k.durMode='weeks'; }
