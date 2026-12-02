@@ -381,6 +381,7 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
     </div>
   </div>
 
+  <div class="step hidden" id="winterSection"></div>
   <div class="step hidden" id="kidsSection">
     <h2 data-i18n="kids_step_heading"></h2>
     <p class="hint" data-i18n="kids_step_hint"></p>
@@ -1599,7 +1600,9 @@ function renderProgrammeCards(){
   ag.dataset.programme='ag';
   const kids = makeCard(tr('kids_name'), tr('kids_meta'));
   kids.dataset.programme='kids';
-  [pep,ag,exam,cls,kids].forEach(card=>{
+  const winter = makeCard('Winter Camp 2027', 'January 2027 · ages 9–12 · 2 or 4 weeks', 'From RM 1,980');
+  winter.dataset.programme='winter';
+  [pep,ag,exam,cls,kids,winter].forEach(card=>{
     if(state.programme===card.dataset.programme) card.classList.add('selected');
     card.addEventListener('click', ()=>{
       state.programme = card.dataset.programme;
@@ -1609,6 +1612,7 @@ function renderProgrammeCards(){
       document.getElementById('agSection').classList.toggle('hidden', state.programme!=='ag');
       document.getElementById('kidsSection').classList.toggle('hidden', state.programme!=='kids');
       renderKidsSection();
+      winterRender();
       renderAgCards();
       renderClassCards();
       renderProgrammeCards();
@@ -1943,6 +1947,10 @@ function updateSummary(){
     if(kb){ lines = lines.concat(kb.lines); total += kb.total; ready = true; selectionText = kb.selectionText; }
   }
 
+  if(state.programme==='winter'){
+    const c=winterDetails(); lines=c.lines; total=c.total; selectionText=c.selectionText; ready=true;
+  }
+
   if(!lines.length){
     box.innerHTML = `<div class="empty-note">${tr('summary_empty')}</div>`;
     btn.disabled = true;
@@ -1956,6 +1964,7 @@ function updateSummary(){
     return `<div class="line"><span class="l">${l.label}</span><span class="r">${val}</span></div>`;
   }).join('') + (isCompare() ? '' : `<div class="line total"><span class="l">${tr('line_total')}</span><span class="r">${fmt(total)}</span></div>`);
 
+  if(state.programme==='winter') box.insertAdjacentHTML('beforeend',winterPaymentHTML(winterDetails()));
   btn.disabled = !ready;
   document.getElementById('splitBtn').disabled = !ready;
 
@@ -1972,6 +1981,7 @@ function updateSummary(){
     examGroup: state.examGroup, examSpecific: state.examSpecific,
     agProg: state.agProg, agLo: agRange().lo, agHi: agRange().hi, agLevels: agRange().n,
     clsLang: state.clsLang, clsFormat: state.clsFormat, clsPackage: state.clsPackage, clsSize: state.clsSize, clsHours: parseFloat(state.clsHours), compare: isCompare(),
+    winter: state.programme==='winter' ? winterDetails() : null,
     kids: state.programme==='kids' ? window._kidsCalc : null
   };
 }
@@ -2011,6 +2021,7 @@ function buildScheduleRows(data){
     rows.push([tr('schedule_total_hours_label'), `${g.total} ${tr('hrs_word')}`]);
     rows.push([tr('schedule_sitting_for_label'), data.examSpecific]);
   }
+  if(data.programme==='winter' && data.winter) rows.push(...winterSchedule(data.winter));
   if(data.programme==='kids' && data.kids) rows.push(...kidsScheduleRows(data));
   if(data.programme==='class'){
     const f = data.clsFormat;
@@ -2044,6 +2055,7 @@ function buildScheduleRows(data){
 }
 
 function buildCurriculum(data){
+  if(data.programme==='winter') return winterCurriculum(data.winter);
   if(data.programme==='pep'){
     const tiers = {};
     data.levels.forEach(lvl=>{
@@ -2095,7 +2107,7 @@ function renderQuoteDoc(data){
   const isAg = data.programme==='ag';
   const isKids = data.programme==='kids';
   const isCls = data.programme==='class' || isAg || isKids;
-  const includes = isCls ? [] : (data.programme==='pep' ? tr('pep_includes') : tr('exam_includes'));
+  const includes = data.programme==='winter' ? winterIncludes : isCls ? [] : (data.programme==='pep' ? tr('pep_includes') : tr('exam_includes'));
   document.getElementById('pIncludes').innerHTML = includes.map(i=>`<li>${i}</li>`).join('');
   ['pIncludesHeading','pIncludes'].forEach(id=>document.getElementById(id).classList.toggle('hidden', isCls));
   ['pNotesHeading','pNotes'].forEach(id=>document.getElementById(id).classList.toggle('hidden', !isCls));
@@ -2104,6 +2116,14 @@ function renderQuoteDoc(data){
   document.getElementById('pCalWrap').classList.toggle('hidden', !isPep);
   document.getElementById('pCal').innerHTML = isPep ? buildPepCalHTML() : '';
   document.getElementById('pFootnote').textContent = tr(isAg ? 'print_footnote_ag' : isKids ? 'print_footnote_kids' : isCls ? 'print_footnote_cls' : 'print_footnote');
+  if(data.programme==='winter'){
+    const c=data.winter;
+    const name=document.getElementById('studentName').value.trim();
+    if(name) document.getElementById('pSelectionSummary').textContent += ' · Student / family: '+name;
+    ['pNotesHeading','pNotes'].forEach(id=>document.getElementById(id).classList.remove('hidden'));
+    document.getElementById('pNotes').innerHTML = ['<b>'+(c.late?'Full payment':'Reservation deposit (30% of base camp fees)')+': '+winterMoney(c.due)+'</b>','<b>Remaining balance: '+winterMoney(c.balance)+(c.late?'':' · due by 21 December 2026')+'</b>',...winterNotes(c)].map(i=>'<li>'+i+'</li>').join('');
+    document.getElementById('pFootnote').textContent='Premium Language Centre · Winter Camp January 2027 · Quotation subject to camp confirmation and availability.';
+  }
 }
 
 /* ---------------- INVOICE / RECEIPT ---------------- */
@@ -2205,6 +2225,7 @@ function renderAll(){
   renderAgCards();
   renderClassCards();
   renderKidsSection();
+  winterRender();
   renderPepCal();
   if(state.examGroup) renderExamSpecificSelect();
   updateSummary();
@@ -2343,6 +2364,7 @@ function qrRender(){
 }
 function quoteAsText(){
   const d=window._quoteData; if(!d) return '';
+  if(d.programme==='winter') return d.selectionText+'\n'+d.lines.map(l=>'• '+l.label+': '+winterMoney(l.amt)).join('\n')+'\nTotal: '+winterMoney(d.total)+'\n'+(d.winter.late?'Full payment':'Reservation deposit')+': '+winterMoney(d.winter.due)+'\nRemaining balance: '+winterMoney(d.winter.balance)+'\n'+winterNotes(d.winter).join('\n');
   return d.selectionText+'\n'+d.lines.map(l=>'• '+l.label+': '+(l.display!==undefined?l.display:fmt(l.amt))).join('\n')+(d.compare?'':'\nTotal: '+fmt(d.total));
 }
 document.getElementById('qrToggle').addEventListener('click',()=>{document.getElementById('qrPanel').classList.toggle('open');qrRender();document.getElementById('qrQuestion').focus();});
@@ -2774,6 +2796,117 @@ kidsBody.addEventListener('click', e=>{
   else return;
   kidsSave(); renderKidsSection(); updateSummary();
 });
+
+
+/* WINTER CAMP 2027 — source: Premium Winter Camp brochure, November 2026, pages 2–8. */
+const WINTER_PACKAGES = {"c1":{"name":"Camp 1 · 2 weeks","dates":"4–15 January 2027","days":10,"regular":1980,"early":1780,"trips":[0,1]},"c2":{"name":"Camp 2 · 2 weeks","dates":"18–29 January 2027","days":9,"regular":1980,"early":1780,"trips":[2,3]},"full":{"name":"Full camp · 4 weeks","dates":"4–29 January 2027","days":19,"regular":3580,"early":3220,"trips":[0,1,2,3]}};
+const WINTER_TRIPS = [{"name":"9 Jan · Merdeka Square + Aquaria KLCC","rate":105},{"name":"16 Jan · KL Bird Park","rate":135},{"name":"23 Jan · Zoo Negara + Giant Panda Centre","rate":130},{"name":"30 Jan · Petrosains + KL Tower","rate":170}];
+const WINTER_HOTELS = [{"name":"Standard Queen (no window) · Saver","rate":128},{"name":"Standard Queen (no window) · Flex","rate":164},{"name":"Superior Twin · Saver","rate":166},{"name":"Superior Twin · Flex","rate":180},{"name":"Deluxe Queen (city view) · Saver","rate":171},{"name":"Deluxe Queen (city view) · Flex","rate":219}];
+function winterCalc(w,packages,trips,hotels){
+ const p=packages[w.package], n=w.students, foreign=Math.min(w.foreign,n);
+ const rate=w.early?p.early:p.regular;
+ const base=rate*n, tax=Math.round(rate*foreign*6)/100;
+ const lines=[{label:"Winter Camp — "+p.name+" ("+n+" × RM "+rate+")",amt:base}];
+ if(foreign)lines.push({label:"6% SST on camp fees ("+foreign+" non-Malaysian student"+(foreign===1?"":"s")+")",amt:tax});
+ if(w.lunch)lines.push({label:"Lunch ("+n+" × "+p.days+" class days × RM 20)",amt:n*p.days*20});
+ if(w.sunway && w.package!=="c1")lines.push({label:"Sunway Lagoon, 24 Jan ("+n+" × RM 400; conditional)",amt:n*400});
+ p.trips.forEach(i=>{if(w.adults[i])lines.push({label:"Parent trip — "+trips[i].name+" ("+w.adults[i]+" adults)",amt:w.adults[i]*trips[i].rate});});
+ if(w.cars)lines.push({label:"Airport pickup ("+w.cars+" car transfers × RM 120)",amt:w.cars*120});
+ if(w.hotel!=="none" && w.nights && w.rooms){const h=hotels[Number(w.hotel)];lines.push({label:"InnB Park Hotel — "+h.name+" ("+w.rooms+" rooms × "+w.nights+" nights; indicative, before taxes)",amt:h.rate*w.nights*w.rooms});}
+ const total=Math.round(lines.reduce((a,l)=>a+l.amt,0)*100)/100;
+ const deposit=base*0.3, due=w.late?total:deposit;
+ return {lines,total,deposit,due,balance:Math.round((total-due)*100)/100,selectionText:"Winter Camp 2027 · "+p.name+" · "+p.dates+" · "+n+" student(s) · "+(w.early?"Eligible early-bird booking":"Regular price"),p,n,rate,foreign,late:w.late,early:w.early,hotel:w.hotel!=="none"&&w.nights>0&&w.rooms>0,sunway:w.sunway&&w.package!=="c1"};
+}
+const winterMoney = n => 'RM '+Number(n).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const winterDateMY = () => new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kuala_Lumpur'});
+state.winter = {"package":"c1","students":1,"foreign":1,"early":false,"lunch":false,"sunway":false,"adults":[0,0,0,0],"cars":0,"hotel":"none","nights":13,"rooms":1,"late":false};
+state.winter.late = winterDateMY() > '2026-12-07';
+const winterIncludes = [
+ 'Tuition and registration; free online placement test; course book and all learning materials.',
+ 'Daily Skills Studio, snack and supervision (9am–4pm).',
+ 'Scheduled Saturday trips including coach, tickets and staff; accident insurance.',
+ 'Camp T-shirt and welcome kit; progress report, Premium certificate and Showcase Day.'
+];
+function winterDetails(){
+ const w=state.winter;
+ return winterCalc(w,WINTER_PACKAGES,WINTER_TRIPS,WINTER_HOTELS);
+}
+function winterNotes(c){
+ const notes=[
+ 'Day camp for ages 9–12; a parent or guardian must stay with the child in Kuala Lumpur. Classes have 10–15 children; each camp requires at least 10 to open.',
+ 'Reserve by 4 December 2026; camp confirmation on 7 December. If camp cannot open, transfer to another camp or receive a full deposit refund. Deposit is non-refundable from confirmation. Balance due by 21 December. Registration after 7 December requires a confirmed camp and full payment.',
+ 'Early-bird price requires a qualifying deposit by 30 November 2026. Regular prices apply otherwise.',
+ '6% SST is calculated on non-Malaysian camp fees. Deposit amounts follow the brochure (30% of base camp fee); any remaining SST and selected extras are shown in the balance estimate. Confirm tax treatment and payment timing for extras before billing.',
+ 'Lunch, flights, visa, travel insurance, hotel and optional Sunway Lagoon are excluded unless an applicable extra is listed. Trips may change with weather and opening times.'
+ ];
+ if(c.sunway) notes.push('Sunway Lagoon on 24 January requires at least 15 participating children.');
+ if(c.hotel) notes.push('Hotel price is indicative, before hotel taxes and fees; confirm actual price and availability before booking. Saver is non-refundable; Flex permits cancellation until shortly before arrival.');
+ return notes;
+}
+function winterRender(){
+ const section=document.getElementById('winterSection');
+ section.classList.toggle('hidden',state.programme!=='winter');
+ if(state.programme!=='winter')return;
+ const w=state.winter,p=WINTER_PACKAGES[w.package],c=winterDetails();
+ const opt=(v,label,selected)=>'<option value="'+v+'"'+(selected?' selected':'')+'>'+label+'</option>';
+ const number=(id,label,v,min,max)=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" min="'+min+'" max="'+max+'" step="1" value="'+v+'"></div>';
+ const check=(id,label,checked)=>'<label class="checkbox-row"><input id="'+id+'" type="checkbox"'+(checked?' checked':'')+'> '+label+'</label>';
+ section.innerHTML='<h2>Winter Camp 2027</h2><p class="hint">Ages 9–12 · Kuala Lumpur · English and Skills Studio · Monday–Friday, 9am–4pm. Camp 2 and full camp have no class on 22 January.</p>'+
+ '<div class="cards" id="winterCards"></div>'+
+ '<div class="row" style="margin-top:16px">'+number('wStudents','Number of students',w.students,1,100)+number('wForeign','Non-Malaysian students (6% SST)',w.foreign,0,w.students)+'</div>'+
+ '<p class="hint" style="margin-top:12px">Early bird closed 30 November 2026. Select only for a qualifying existing booking.</p>'+
+ check('wEarly','Use eligible early-bird rate',w.early)+
+ check('wLate','Confirmed registration after 7 December — full payment',w.late)+
+ '<h2 style="margin-top:22px">Optional extras</h2>'+
+ check('wLunch','Lunch · RM20 per student per class day ('+p.days+' days)',w.lunch)+
+ (w.package==='c1'?'':check('wSunway','Sunway Lagoon · 24 Jan · RM400/child (minimum 15 participants)',w.sunway))+
+ '<div class="row" style="margin-top:12px">'+p.trips.map(i=>number('wAdult'+i,WINTER_TRIPS[i].name+' · RM'+WINTER_TRIPS[i].rate+'/adult',w.adults[i],0,100)).join('')+number('wCars','Airport pickup · RM120/car one way',w.cars,0,100)+'</div>'+
+ '<h2 style="margin-top:22px">Optional family hotel (estimate)</h2><p class="hint">InnB Park Hotel · indicative nightly rates, before taxes and fees. Confirm availability and rate when booking.</p>'+
+ '<div class="row"><div class="field"><label for="wHotel">Room / rate</label><select id="wHotel">'+opt('none','No hotel',w.hotel==='none')+WINTER_HOTELS.map((h,i)=>opt(String(i),h.name+' · RM'+h.rate+'/night',w.hotel===String(i))).join('')+'</select></div>'+
+ (w.hotel==='none'?'':number('wNights','Nights',w.nights,1,90)+number('wRooms','Rooms',w.rooms,1,100))+'</div>'+
+ '<div class="staff-note"><h4>Booking & payment</h4><ul><li>Reserve by 4 Dec; camp confirmation 7 Dec; balance by 21 Dec 2026.</li><li>Each camp requires at least 10 children; no class on 22 Jan.</li><li>30% deposit on base camp fee; late confirmed registration requires full payment.</li><li>Hotel and extras subject to confirmation; extra taxes are not included.</li></ul></div>';
+ const cards=document.getElementById('winterCards');
+ Object.entries(WINTER_PACKAGES).forEach(([key,p])=>{
+   const card=makeCard(p.name,p.dates+' · '+p.days+' class days · '+p.trips.length+' Saturday trips',winterMoney(w.early?p.early:p.regular)+' / student');
+   card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-pressed',String(w.package===key));
+   card.classList.toggle('selected',w.package===key);
+   const choose=()=>{w.package=key;winterRender();updateSummary();};
+   card.addEventListener('click',choose);card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});
+   cards.appendChild(card);
+ });
+}
+document.getElementById('winterSection').addEventListener('change',e=>{
+ const w=state.winter,t=e.target,id=t.id;
+ const qty=(min,max)=>Math.min(max,Math.max(min,Math.floor(Number(t.value)||0)));
+ if(id==='wStudents'){w.students=qty(1,100);w.foreign=Math.min(w.foreign,w.students);}
+ else if(id==='wForeign')w.foreign=qty(0,w.students);
+ else if(id==='wEarly')w.early=t.checked;
+ else if(id==='wLate')w.late=t.checked;
+ else if(id==='wLunch')w.lunch=t.checked;
+ else if(id==='wSunway')w.sunway=t.checked;
+ else if(/^wAdult[0-3]$/.test(id))w.adults[Number(id.slice(-1))]=qty(0,100);
+ else if(id==='wCars')w.cars=qty(0,100);
+ else if(id==='wHotel')w.hotel=t.value;
+ else if(id==='wNights')w.nights=qty(1,90);
+ else if(id==='wRooms')w.rooms=qty(1,100);
+ else return;
+ winterRender();updateSummary();
+});
+function winterSchedule(c){
+ const p=c.p,rows=[
+ ['Programme','English day camp (ages 9–12)'],['Dates',p.dates],['Class days',p.days+' · Monday–Friday, 9am–4pm'],['Saturday trips',p.trips.length+' included'],['Students',c.n+' ('+c.foreign+' non-Malaysian)'],
+ ['Showcase',p===WINTER_PACKAGES.c1?'15 January':'29 January, 2:30pm']
+ ];
+ if(p!==WINTER_PACKAGES.c1)rows.push(['Public holiday','22 January — no class']);
+ p.trips.forEach(i=>rows.push(['Saturday trip',WINTER_TRIPS[i].name]));
+ return rows;
+}
+function winterCurriculum(c){
+ return '<b>Daily learning</b><br>9:00–10:30 Speak &amp; Listen Lab; 10:30–10:50 snack; 10:50–12:30 Read, Write &amp; Grammar; 12:30–13:00 Fun English; 13:00–14:00 supervised lunch break; 14:00–16:00 Skills Studio.<br><b>Weekly themes:</b> Hello KL; Nature &amp; Culture'+(c.p===WINTER_PACKAGES.full?'; Science &amp; Ideas; Teamwork &amp; Presentations':'')+'.';
+}
+function winterPaymentHTML(c){
+ return '<div class="line"><span class="l">'+(c.late?'Full payment (confirmed camp)':'Reservation deposit (30% of camp fees)')+'</span><span class="r">'+winterMoney(c.due)+'</span></div><div class="line"><span class="l">Remaining balance'+(c.late?'':' · by 21 Dec 2026')+'</span><span class="r">'+winterMoney(c.balance)+'</span></div>';
+}
 
 bindLevelSelects();
 renderAll();
