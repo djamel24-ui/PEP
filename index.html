@@ -452,6 +452,7 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
   </div>
 
   <div class="step hidden" id="winterSection"></div>
+  <div class="step hidden" id="privateFixedSection"></div>
   <div class="step hidden" id="kidsSection">
     <h2 data-i18n="kids_step_heading"></h2>
     <p class="hint" data-i18n="kids_step_hint"></p>
@@ -1708,7 +1709,9 @@ function renderProgrammeCards(){
   kids.dataset.programme='kids';
   const winter = makeCard('Winter Camp 2027', 'January 2027 · ages 9–12 · 2 or 4 weeks', 'From RM 1,980');
   winter.dataset.programme='winter';
-  [pep,ag,exam,cls,kids,winter].forEach(card=>{
+  const privateFixed = makeCard(privateFixedText().name, privateFixedText().meta, fmt(PRIVATE_FIXED.tuition + PRIVATE_FIXED.registration));
+  privateFixed.dataset.programme='privateFixed';
+  [pep,ag,exam,cls,kids,winter,privateFixed].forEach(card=>{
     if(state.programme===card.dataset.programme) card.classList.add('selected');
     card.addEventListener('click', ()=>{
       state.programme = card.dataset.programme;
@@ -1719,6 +1722,7 @@ function renderProgrammeCards(){
       document.getElementById('kidsSection').classList.toggle('hidden', state.programme!=='kids');
       renderKidsSection();
       winterRender();
+      renderPrivateFixed();
       renderAgCards();
       renderClassCards();
       renderProgrammeCards();
@@ -2057,6 +2061,12 @@ function updateSummary(){
     const c=winterDetails(); lines=c.lines; total=c.total; selectionText=c.selectionText; ready=true;
   }
 
+  if(state.programme==='privateFixed'){
+    const p=privateFixedText();
+    lines=[{label:p.tuition,amt:PRIVATE_FIXED.tuition},{label:tr('line_registration'),amt:PRIVATE_FIXED.registration}];
+    total=lines.reduce((sum,l)=>sum+l.amt,0); selectionText=p.name; ready=true;
+  }
+
   if(!lines.length){
     box.innerHTML = `<div class="empty-note">${tr('summary_empty')}</div>`;
     btn.disabled = true;
@@ -2127,6 +2137,7 @@ function buildScheduleRows(data){
     rows.push([tr('schedule_total_hours_label'), `${g.total} ${tr('hrs_word')}`]);
     rows.push([tr('schedule_sitting_for_label'), data.examSpecific]);
   }
+  if(data.programme==='privateFixed') rows.push([tr('schedule_format_label'),privateFixedText().meta],[tr('schedule_duration_label'),privateFixedText().pending]);
   if(data.programme==='winter' && data.winter) rows.push(...winterSchedule(data.winter));
   if(data.programme==='kids' && data.kids) rows.push(...kidsScheduleRows(data));
   if(data.programme==='class'){
@@ -2161,6 +2172,7 @@ function buildScheduleRows(data){
 }
 
 function buildCurriculum(data){
+  if(data.programme==='privateFixed') return privateFixedText().pending;
   if(data.programme==='winter') return winterCurriculum(data.winter);
   if(data.programme==='pep'){
     const tiers = {};
@@ -2210,6 +2222,18 @@ function renderQuoteDoc(data){
     const val = l.display!==undefined ? l.display : fmt(l.amt);
     return `<tr><td>${l.label}</td><td class="amt">${val}</td></tr>`;
   }).join('') + (data.compare ? '' : `<tr><td class="grand">${tr('print_total_payable')}</td><td class="amt grand">${fmt(data.total)}</td></tr>`);
+  if(data.programme==='privateFixed'){
+    const p=privateFixedText();
+    const name=document.getElementById('studentName').value.trim();
+    if(name) document.getElementById('pSelectionSummary').textContent += ' · '+name;
+    ['pIncludesHeading','pIncludes','pCalWrap'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+    ['pNotesHeading','pNotes'].forEach(id=>document.getElementById(id).classList.remove('hidden'));
+    document.getElementById('pIncludes').innerHTML='';
+    document.getElementById('pCal').innerHTML='';
+    document.getElementById('pNotes').innerHTML='<li>'+p.note+'</li>';
+    document.getElementById('pFootnote').textContent=p.foot;
+    return;
+  }
   const isAg = data.programme==='ag';
   const isKids = data.programme==='kids';
   const isCls = data.programme==='class' || isAg || isKids;
@@ -2344,6 +2368,7 @@ function renderAll(){
   renderClassCards();
   renderKidsSection();
   winterRender();
+  renderPrivateFixed();
   renderPepCal();
   if(state.examGroup) renderExamSpecificSelect();
   updateSummary();
@@ -3029,6 +3054,21 @@ function winterPaymentHTML(c){
  return '<div class="line"><span class="l">'+(c.late?'Full payment (confirmed camp)':'Reservation deposit (30% of camp fees)')+'</span><span class="r">'+winterMoney(c.due)+'</span></div><div class="line"><span class="l">Remaining balance'+(c.late?'':' · by 21 Dec 2026')+'</span><span class="r">'+winterMoney(c.balance)+'</span></div>';
 }
 
+const PRIVATE_FIXED = Object.freeze({tuition:5000,registration:450});
+const PRIVATE_FIXED_TEXT = {
+ en:{name:'1-to-1 Private Class',meta:'One student · one teacher',tuition:'1-to-1 class tuition fee',pending:'To be confirmed',note:'Class duration, total teaching hours and schedule are to be confirmed. Registration is a one-time fee.',foot:'Prices in Malaysian Ringgit (MYR). This quotation is valid for 14 days.'},
+ ar:{name:'دروس خاصة فردية (1 إلى 1)',meta:'طالب واحد · مدرس واحد',tuition:'الرسوم الدراسية للدروس الفردية',pending:'يتم التأكيد لاحقًا',note:'يتم تأكيد مدة الدراسة وإجمالي الساعات والجدول لاحقًا. رسوم التسجيل تدفع مرة واحدة.',foot:'الأسعار بالرينغيت الماليزي. عرض السعر صالح لمدة 14 يومًا.'},
+ zh:{name:'一对一私人课程',meta:'一名学生 · 一名教师',tuition:'一对一课程学费',pending:'待确认',note:'课程时长、总课时及时间安排待确认。注册费仅收取一次。',foot:'价格以马来西亚林吉特（MYR）计。报价有效期为14天。'},
+ fr:{name:'Cours particulier individuel (1 à 1)',meta:'Un étudiant · un enseignant',tuition:'Frais de scolarité du cours individuel',pending:'À confirmer',note:'La durée, le nombre total d’heures et les horaires restent à confirmer. Les frais d’inscription sont uniques.',foot:'Prix en ringgits malaisiens (MYR). Devis valable 14 jours.'}
+};
+function privateFixedText(){return PRIVATE_FIXED_TEXT[state.lang]||PRIVATE_FIXED_TEXT.en;}
+function renderPrivateFixed(){
+ const el=document.getElementById('privateFixedSection');
+ el.classList.toggle('hidden',state.programme!=='privateFixed');
+ if(state.programme!=='privateFixed')return;
+ const p=privateFixedText();
+ el.innerHTML='<h2>'+p.name+'</h2><p class="hint">'+p.meta+'</p><div class="line"><span class="l">'+p.tuition+'</span><span class="r">'+fmt(PRIVATE_FIXED.tuition)+'</span></div><div class="line"><span class="l">'+tr('line_registration')+'</span><span class="r">'+fmt(PRIVATE_FIXED.registration)+'</span></div><p class="hint" style="margin-top:12px">'+p.note+'</p>';
+}
 bindLevelSelects();
 renderAll();
 qrRender();
