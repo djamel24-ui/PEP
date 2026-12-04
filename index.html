@@ -2138,7 +2138,7 @@ function buildScheduleRows(data){
     rows.push([tr('schedule_total_hours_label'), `${g.total} ${tr('hrs_word')}`]);
     rows.push([tr('schedule_sitting_for_label'), data.examSpecific]);
   }
-  if(data.programme==='privateFixed') rows.push([tr('schedule_format_label'),privateFixedText().meta],[tr('schedule_duration_label'),privateFixedText().pending]);
+  if(data.programme==='privateFixed') rows.push(...privateFixedSchedule());
   if(data.programme==='winter' && data.winter) rows.push(...winterSchedule(data.winter));
   if(data.programme==='kids' && data.kids) rows.push(...kidsScheduleRows(data));
   if(data.programme==='class'){
@@ -3065,20 +3065,25 @@ function winterPaymentHTML(c){
  return '<div class="line"><span class="l">'+(c.late?'Full payment (confirmed camp)':'Reservation deposit (30% of camp fees)')+'</span><span class="r">'+winterMoney(c.due)+'</span></div><div class="line"><span class="l">Remaining balance'+(c.late?'':' · by 21 Dec 2026')+'</span><span class="r">'+winterMoney(c.balance)+'</span></div>';
 }
 
-const PRIVATE_FIXED = Object.freeze({tuition:5000,registration:450});
+const PRIVATE_FIXED = Object.freeze({tuition:5000,registration:450,weekly:3,sessionHours:2,classes:12});
 const PRIVATE_FIXED_TEXT = {
- en:{name:'1-to-1 Private Class',meta:'One student · one teacher',tuition:'1-to-1 class tuition fee',pending:'To be confirmed',note:'Class duration, total teaching hours and schedule are to be confirmed. Registration is a one-time fee.',foot:'Prices in Malaysian Ringgit (MYR). This quotation is valid for 14 days.'},
- ar:{name:'دروس خاصة فردية (1 إلى 1)',meta:'طالب واحد · مدرس واحد',tuition:'الرسوم الدراسية للدروس الفردية',pending:'يتم التأكيد لاحقًا',note:'يتم تأكيد مدة الدراسة وإجمالي الساعات والجدول لاحقًا. رسوم التسجيل تدفع مرة واحدة.',foot:'الأسعار بالرينغيت الماليزي. عرض السعر صالح لمدة 14 يومًا.'},
- zh:{name:'一对一私人课程',meta:'一名学生 · 一名教师',tuition:'一对一课程学费',pending:'待确认',note:'课程时长、总课时及时间安排待确认。注册费仅收取一次。',foot:'价格以马来西亚林吉特（MYR）计。报价有效期为14天。'},
- fr:{name:'Cours particulier individuel (1 à 1)',meta:'Un étudiant · un enseignant',tuition:'Frais de scolarité du cours individuel',pending:'À confirmer',note:'La durée, le nombre total d’heures et les horaires restent à confirmer. Les frais d’inscription sont uniques.',foot:'Prix en ringgits malaisiens (MYR). Devis valable 14 jours.'}
+ en:{name:'1-to-1 Private Class',meta:'One student · one teacher',tuition:'1-to-1 class tuition fee',pending:'To be confirmed',note:'The schedule will be provided upon confirmation of payment. Registration is a one-time fee.',foot:'Prices in Malaysian Ringgit (MYR). This quotation is valid for 14 days.'},
+ ar:{name:'دروس خاصة فردية (1 إلى 1)',meta:'طالب واحد · مدرس واحد',tuition:'الرسوم الدراسية للدروس الفردية',pending:'يتم التأكيد لاحقًا',note:'سيتم تقديم الجدول الدراسي بعد تأكيد الدفع. رسوم التسجيل تدفع مرة واحدة.',foot:'الأسعار بالرينغيت الماليزي. عرض السعر صالح لمدة 14 يومًا.'},
+ zh:{name:'一对一私人课程',meta:'一名学生 · 一名教师',tuition:'一对一课程学费',pending:'待确认',note:'付款确认后将提供课程时间表。注册费仅收取一次。',foot:'价格以马来西亚林吉特（MYR）计。报价有效期为14天。'},
+ fr:{name:'Cours particulier individuel (1 à 1)',meta:'Un étudiant · un enseignant',tuition:'Frais de scolarité du cours individuel',pending:'À confirmer',note:'Le planning sera communiqué après confirmation du paiement. Les frais d’inscription sont uniques.',foot:'Prix en ringgits malaisiens (MYR). Devis valable 14 jours.'}
 };
 function privateFixedText(){return PRIVATE_FIXED_TEXT[state.lang]||PRIVATE_FIXED_TEXT.en;}
+const PRIVATE_FIXED_SCHEDULE = {"en":["4 weeks","3 classes per week","2 hours per class","Total classes","12 classes","24 hours"],"ar":["4 أسابيع","3 حصص أسبوعيًا","ساعتان لكل حصة","إجمالي الحصص","12 حصة","24 ساعة"],"zh":["4 周","每周 3 节课","每节课 2 小时","总课次数","12 节课","24 小时"],"fr":["4 semaines","3 cours par semaine","2 heures par cours","Nombre total de cours","12 cours","24 heures"]};
+function privateFixedSchedule(){
+ const p=privateFixedText(),s=PRIVATE_FIXED_SCHEDULE[state.lang]||PRIVATE_FIXED_SCHEDULE.en;
+ return [[tr('schedule_format_label'),p.meta],[tr('schedule_duration_label'),s[0]],[tr('schedule_weekly_label'),s[1]],[tr('schedule_daily_hours_label'),s[2]],[s[3],s[4]],[tr('schedule_total_hours_label'),s[5]]];
+}
 function renderPrivateFixed(){
  const el=document.getElementById('privateFixedSection');
  el.classList.toggle('hidden',state.programme!=='privateFixed');
  if(state.programme!=='privateFixed')return;
  const p=privateFixedText();
- el.innerHTML='<h2>'+p.name+'</h2><p class="hint">'+p.meta+'</p><div class="line"><span class="l">'+p.tuition+'</span><span class="r">'+fmt(PRIVATE_FIXED.tuition)+'</span></div><div class="line"><span class="l">'+tr('line_registration')+'</span><span class="r">'+fmt(PRIVATE_FIXED.registration)+'</span></div><p class="hint" style="margin-top:12px">'+p.note+'</p>';
+ el.innerHTML='<h2>'+p.name+'</h2><p class="hint">'+p.meta+'</p><div class="line"><span class="l">'+p.tuition+'</span><span class="r">'+fmt(PRIVATE_FIXED.tuition)+'</span></div><div class="line"><span class="l">'+tr('line_registration')+'</span><span class="r">'+fmt(PRIVATE_FIXED.registration)+'</span></div>'+privateFixedSchedule().slice(1).map(([label,value])=>'<div class="line"><span class="l">'+label+'</span><span class="r">'+value+'</span></div>').join('')+'<p class="hint" style="margin-top:12px">'+p.note+'</p>';
 }
 bindLevelSelects();
 renderAll();
