@@ -542,6 +542,7 @@ select,input[type=text],input[type=number]{background:#fbf7ee;border-radius:8px}
       <div id="pCal"></div>
     </div>
 
+    <div id="pPrivatePayment" class="hidden" style="font-family:Arial,sans-serif;font-size:12px;line-height:1.7;"></div>
     <div class="footnote">
       <span id="pFootnote"></span><br><br>
       +60 16-900 0098 · inquiry@premium.edu.my · premium.edu.my
@@ -2214,6 +2215,16 @@ function localeDateStr(){
 }
 
 function renderQuoteDoc(data){
+  const payment = document.getElementById('pPrivatePayment');
+  payment.classList.toggle('hidden',data.programme!=='privateFixed');
+  payment.replaceChildren();
+  if(data.programme==='privateFixed'){
+    const heading=document.createElement('h3');
+    heading.textContent=tr('payable_to_heading');
+    const details=document.querySelector('.bpayment').cloneNode(true);
+    details.querySelector('.bpheading').remove();
+    payment.append(heading,details);
+  }
   document.getElementById('pQuoteDate').textContent = localeDateStr();
   document.getElementById('pSelectionSummary').textContent = data.selectionText;
   document.getElementById('pSchedule').innerHTML = buildScheduleRows(data);
